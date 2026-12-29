@@ -47,6 +47,15 @@ body {
   color: #d8e1f5;
 }
 
+#temp-stat {
+  font-family: "Consolas", "Courier New", monospace;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(10, 14, 26, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
 .canvas-wrap {
   position: relative;
   width: 100%;
