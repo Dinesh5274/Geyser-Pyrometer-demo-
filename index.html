@@ -38,17 +38,20 @@
     <div class="canvas-wrap">
       <canvas id="game-canvas" width="960" height="540"></canvas>
       <div id="overlay" class="overlay">
-        <h1 id="overlay-title">Geyser Pyrometer</h1>
+        <h1 id="overlay-title">🌋 Geyser Pyrometer</h1>
         <p id="overlay-text">
-          Collect all thermal crystals and reach the exit beacon.<br />
-          Ride rising steam geysers to reach high ledges!
+          Explore the volcanic cavern, measure geyser heat, and collect all items!
         </p>
-        <p class="controls-hint">
-          Move: <strong>A / D</strong> or <strong>← / →</strong> &nbsp;|&nbsp;
-          Jump: <strong>W / Space / ↑</strong> &nbsp;|&nbsp;
-          Restart: <strong>R</strong>
-        </p>
-        <button id="start-btn" type="button">Start Expedition</button>
+        <div id="instructions-panel" class="instructions-panel hidden">
+          <p><strong>Move:</strong> A / D or ← / → &nbsp;|&nbsp; <strong>Jump:</strong> W / Space / ↑</p>
+          <p><strong>Mute:</strong> M &nbsp;|&nbsp; <strong>Restart:</strong> R</p>
+          <p>Avoid erupting geysers, lava pools, falling rocks, and moving steam hazards.</p>
+        </div>
+        <div class="overlay-actions">
+          <button id="start-btn" type="button">▶ Play</button>
+          <button id="instructions-btn" type="button" class="secondary-btn">📖 Instructions</button>
+          <button id="overlay-sound-btn" type="button" class="secondary-btn">🔊 Sound: ON</button>
+        </div>
       </div>
     </div>
   </main>
