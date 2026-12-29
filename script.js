@@ -132,6 +132,9 @@ function update() {
   if (jump && player.onGround) {
     player.vy = JUMP_FORCE;
     player.onGround = false;
+  } else if (!jump && player.vy < -4) {
+    // Variable jump height for smooth short-hops when releasing key early
+    player.vy *= 0.65;
   }
 
   player.vy += GRAVITY;
