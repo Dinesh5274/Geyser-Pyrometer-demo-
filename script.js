@@ -16,6 +16,7 @@ const pauseBtn = document.getElementById("pause-btn");
 const instructionsBtn = document.getElementById("instructions-btn");
 const instructionsPanel = document.getElementById("instructions-panel");
 const overlaySoundBtn = document.getElementById("overlay-sound-btn");
+const menuBtn = document.getElementById("menu-btn");
 
 let audioCtx = null;
 let isMuted = false;
@@ -372,17 +373,32 @@ function damagePlayer(knockVx) {
     gameState = "lost";
     playGameOverSound();
     showEndScreen(
-      "Shield Overheated!",
-      "Volcanic hazards overwhelmed your thermal suit."
+      "💥 Game Over",
+      `All 3 lives lost! Final Score: ${score}`,
+      "🔄 Restart",
+      true
     );
   }
 }
 
-function showEndScreen(title, text, btnLabel = "Play Again") {
+function showEndScreen(title, text, btnLabel = "🔄 Restart", showMenu = false) {
   overlayTitle.textContent = title;
   overlayText.textContent = text;
   startBtn.textContent = btnLabel;
+  menuBtn.classList.toggle("hidden", !showMenu);
   overlay.classList.remove("hidden");
+}
+
+function goToMainMenu() {
+  gameState = "start";
+  pauseBtn.textContent = "⏸ Pause";
+  instructionsPanel.classList.add("hidden");
+  showEndScreen(
+    "🌋 Geyser Pyrometer",
+    "Explore the volcanic cavern, measure geyser heat, and collect all items!",
+    "▶ Play",
+    false
+  );
 }
 
 function update() {
@@ -603,9 +619,10 @@ function update() {
     } else {
       gameState = "won";
       showEndScreen(
-        "Expedition Complete!",
+        "🏆 Victory!",
         `All 3 levels conquered! Final Score: ${score}`,
-        "Play Again"
+        "🔄 Restart",
+        true
       );
     }
   }
@@ -1164,6 +1181,7 @@ window.addEventListener("keydown", (e) => {
 
 muteBtn.addEventListener("click", toggleMute);
 pauseBtn.addEventListener("click", togglePause);
+menuBtn.addEventListener("click", goToMainMenu);
 overlaySoundBtn.addEventListener("click", toggleMute);
 instructionsBtn.addEventListener("click", () => {
   instructionsPanel.classList.toggle("hidden");
