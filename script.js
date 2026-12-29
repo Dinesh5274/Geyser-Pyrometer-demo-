@@ -952,6 +952,11 @@ function drawGoal() {
   const ready = crystals.every((c) => c.collected);
   ctx.fillStyle = ready ? "#38ef7d" : "#55607d";
   ctx.fillRect(goal.x, goal.y, goal.w, goal.h);
+  if (ready) {
+    ctx.strokeStyle = `rgba(56, 239, 125, ${0.4 + 0.4 * Math.sin(tick * 0.15)})`;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(goal.x - 3, goal.y - 3, goal.w + 6, goal.h + 6);
+  }
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2;
   ctx.strokeRect(goal.x, goal.y, goal.w, goal.h);
@@ -1228,4 +1233,7 @@ startBtn.addEventListener("click", () => {
   }
 });
 
+loadLevel(0, false);
+gameState = "start";
+overlay.classList.remove("hidden");
 loop();
