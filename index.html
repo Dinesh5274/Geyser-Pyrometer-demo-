@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geyser Pyrometer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="hud">
+      <div class="hud-title">GEYSER PYROMETER</div>
+      <div class="hud-stats">
+        <span id="crystals-stat">Crystals: 0 / 5</span>
+        <span id="temp-stat">Temp: 320°C</span>
+        <span id="lives-stat">Shield: 3</span>
+      </div>
+    </header>
+
+    <div class="canvas-wrap">
+      <canvas id="game-canvas" width="960" height="540"></canvas>
+      <div id="overlay" class="overlay">
+        <h1 id="overlay-title">Geyser Pyrometer</h1>
+        <p id="overlay-text">
+          Collect all thermal crystals and reach the exit beacon.<br />
+          Ride rising steam geysers to reach high ledges!
+        </p>
+        <p class="controls-hint">
+          Move: <strong>A / D</strong> or <strong>← / →</strong> &nbsp;|&nbsp;
+          Jump: <strong>W / Space / ↑</strong> &nbsp;|&nbsp;
+          Restart: <strong>R</strong>
+        </p>
+        <button id="start-btn" type="button">Start Expedition</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
