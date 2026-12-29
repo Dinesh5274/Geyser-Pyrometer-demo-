@@ -192,36 +192,220 @@ function update() {
   updateHud();
 }
 
+const embers = Array.from({ length: 28 }, (_, i) => ({
+  x: (i * 37) % canvas.width,
+  y: (i * 53) % canvas.height,
+  r: 1 + (i % 3) * 0.7,
+  speed: 0.35 + (i % 5) * 0.12,
+  drift: (i % 2 === 0 ? 1 : -1) * 0.25,
+}));
+
+const hotSprings = [
+  { x: 105, y: 495, w: 120, h: 16 },
+  { x: 775, y: 495, w: 135, h: 16 },
+];
+
+const rocks = [
+  { x: 40, y: 495, w: 34, h: 20 },
+  { x: 245, y: 495, w: 26, h: 15 },
+  { x: 455, y: 495, w: 38, h: 22 },
+  { x: 640, y: 495, w: 30, h: 17 },
+  { x: 925, y: 495, w: 28, h: 18 },
+];
+
 function drawBackground() {
-  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  grad.addColorStop(0, "#171d33");
-  grad.addColorStop(1, "#2a1621");
-  ctx.fillStyle = grad;
+  // Colourful volcanic twilight sky
+  const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  sky.addColorStop(0, "#19163a");
+  sky.addColorStop(0.38, "#4b245c");
+  sky.addColorStop(0.72, "#b8454b");
+  sky.addColorStop(1, "#f28b49");
+  ctx.fillStyle = sky;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Subtle stars in upper sky
+  ctx.fillStyle = "rgba(255, 245, 230, 0.55)";
+  for (let i = 0; i < 24; i++) {
+    const sx = (i * 97 + 23) % canvas.width;
+    const sy = (i * 41 + 15) % 165;
+    ctx.fillRect(sx, sy, 2, 2);
+  }
+
+  // Glowing sun / geothermal moon near horizon
+  const sunGrad = ctx.createRadialGradient(740, 260, 12, 740, 260, 110);
+  sunGrad.addColorStop(0, "rgba(255, 224, 130, 0.95)");
+  sunGrad.addColorStop(0.4, "rgba(255, 138, 76, 0.45)");
+  sunGrad.addColorStop(1, "rgba(255, 100, 60, 0)");
+  ctx.fillStyle = sunGrad;
+  ctx.beginPath();
+  ctx.arc(740, 260, 110, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawMountains();
+  drawEmbers();
+}
+
+function drawMountains() {
+  // Far mountain ridge
+  ctx.fillStyle = "#2d1d3e";
+  ctx.beginPath();
+  ctx.moveTo(0, 495);
+  ctx.lineTo(0, 320);
+  ctx.lineTo(130, 235);
+  ctx.lineTo(270, 330);
+  ctx.lineTo(420, 200);
+  ctx.lineTo(560, 325);
+  ctx.lineTo(720, 215);
+  ctx.lineTo(870, 310);
+  ctx.lineTo(960, 260);
+  ctx.lineTo(960, 495);
+  ctx.closePath();
+  ctx.fill();
+
+  // Midground volcanic cones
+  ctx.fillStyle = "#1f152c";
+  ctx.beginPath();
+  ctx.moveTo(0, 495);
+  ctx.lineTo(90, 355);
+  ctx.lineTo(155, 290);
+  ctx.lineTo(205, 290);
+  ctx.lineTo(310, 410);
+  ctx.lineTo(480, 305);
+  ctx.lineTo(535, 305);
+  ctx.lineTo(660, 420);
+  ctx.lineTo(820, 325);
+  ctx.lineTo(960, 405);
+  ctx.lineTo(960, 495);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle crater glow on main volcano
+  const craterGlow = ctx.createRadialGradient(180, 290, 4, 180, 290, 48);
+  craterGlow.addColorStop(0, "rgba(255, 110, 50, 0.7)");
+  craterGlow.addColorStop(1, "rgba(255, 80, 30, 0)");
+  ctx.fillStyle = craterGlow;
+  ctx.beginPath();
+  ctx.arc(180, 290, 48, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawEmbers() {
+  for (const e of embers) {
+    const ey = (e.y - tick * e.speed + canvas.height * 10) % canvas.height;
+    const ex = (e.x + Math.sin(tick * 0.03 + e.y) * 8 + canvas.width) % canvas.width;
+    ctx.fillStyle = "rgba(255, 185, 95, 0.55)";
+    ctx.beginPath();
+    ctx.arc(ex, ey, e.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawHotSprings() {
+  for (const hs of hotSprings) {
+    // Mineral rim
+    ctx.fillStyle = "#5b4a42";
+    ctx.beginPath();
+    ctx.ellipse(hs.x + hs.w / 2, hs.y, hs.w / 2 + 8, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing turquoise hot spring water
+    const poolGrad = ctx.createLinearGradient(hs.x, hs.y - 6, hs.x + hs.w, hs.y + 6);
+    poolGrad.addColorStop(0, "#1ecbe1");
+    poolGrad.addColorStop(0.5, "#5ce1e6");
+    poolGrad.addColorStop(1, "#189ab4");
+    ctx.fillStyle = poolGrad;
+    ctx.beginPath();
+    ctx.ellipse(hs.x + hs.w / 2, hs.y, hs.w / 2, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rising steam wisps
+    for (let i = 0; i < 3; i++) {
+      const offset = ((tick * 0.6 + i * 28) % 45);
+      const alpha = Math.max(0, 0.35 - offset / 130);
+      ctx.fillStyle = `rgba(215, 248, 255, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(hs.x + 25 + i * 35 + Math.sin(tick * 0.04 + i) * 5, hs.y - 10 - offset, 7 + offset * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawRocks() {
+  for (const r of rocks) {
+    ctx.fillStyle = "#2b2533";
+    ctx.beginPath();
+    ctx.moveTo(r.x, r.y);
+    ctx.lineTo(r.x + r.w * 0.2, r.y - r.h);
+    ctx.lineTo(r.x + r.w * 0.72, r.y - r.h * 0.85);
+    ctx.lineTo(r.x + r.w, r.y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(255, 145, 77, 0.25)";
+    ctx.beginPath();
+    ctx.moveTo(r.x + r.w * 0.2, r.y - r.h);
+    ctx.lineTo(r.x + r.w * 0.48, r.y - r.h * 0.92);
+    ctx.lineTo(r.x + r.w * 0.35, r.y);
+    ctx.lineTo(r.x, r.y);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 function drawPlatforms() {
   for (const p of platforms) {
-    ctx.fillStyle = "#353c57";
+    ctx.fillStyle = "#272134";
     ctx.fillRect(p.x, p.y, p.w, p.h);
-    ctx.fillStyle = "#ff914d";
+
+    // Warm mineral crust on top
+    ctx.fillStyle = "#ff8547";
     ctx.fillRect(p.x, p.y, p.w, 4);
+
+    // Subtle magma veins on ground
+    if (p.h > 30) {
+      ctx.strokeStyle = "rgba(255, 105, 45, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(60, 520);
+      ctx.lineTo(140, 512);
+      ctx.lineTo(210, 528);
+      ctx.moveTo(590, 518);
+      ctx.lineTo(680, 510);
+      ctx.lineTo(760, 526);
+      ctx.stroke();
+    }
   }
 }
 
 function drawGeysers() {
   for (const g of geysers) {
-    // Vent base
-    ctx.fillStyle = "#5c2e2e";
-    ctx.fillRect(g.x - 4, g.y - 10, g.w + 8, 10);
+    // Rocky geyser cone
+    ctx.fillStyle = "#4a3338";
+    ctx.beginPath();
+    ctx.moveTo(g.x - 10, g.y);
+    ctx.lineTo(g.x + 2, g.y - 14);
+    ctx.lineTo(g.x + g.w - 2, g.y - 14);
+    ctx.lineTo(g.x + g.w + 10, g.y);
+    ctx.closePath();
+    ctx.fill();
 
     const plume = getGeyserPlume(g);
     if (plume) {
       const grad = ctx.createLinearGradient(0, plume.y, 0, g.y);
-      grad.addColorStop(0, "rgba(180, 235, 255, 0.15)");
-      grad.addColorStop(1, "rgba(140, 220, 255, 0.7)");
+      grad.addColorStop(0, "rgba(210, 245, 255, 0.12)");
+      grad.addColorStop(0.5, "rgba(155, 225, 255, 0.55)");
+      grad.addColorStop(1, "rgba(255, 255, 255, 0.85)");
       ctx.fillStyle = grad;
       ctx.fillRect(plume.x, plume.y, plume.w, plume.h);
+
+      // Animated steam puffs along plume
+      for (let i = 0; i < 4; i++) {
+        const py = g.y - ((tick * 4 + i * 45) % g.maxH);
+        ctx.fillStyle = "rgba(235, 250, 255, 0.45)";
+        ctx.beginPath();
+        ctx.arc(g.x + g.w / 2 + Math.sin(tick * 0.2 + i) * 5, py, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 }
@@ -264,6 +448,8 @@ function render() {
   drawBackground();
   drawGeysers();
   drawPlatforms();
+  drawHotSprings();
+  drawRocks();
   drawCrystals();
   drawGoal();
   drawPlayer();
