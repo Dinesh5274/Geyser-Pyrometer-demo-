@@ -59,6 +59,8 @@ const initialCrystals = [
 ];
 
 let crystals = [];
+let currentTemp = 32;
+const AMBIENT_TEMP = 32;
 const goal = { x: 855, y: 145, w: 36, h: 60 };
 
 function resetGame() {
@@ -73,10 +75,39 @@ function resetGame() {
 
   crystals = initialCrystals.map((c) => ({ ...c, r: 11, collected: false }));
   geyserParticles = [];
+  currentTemp = AMBIENT_TEMP;
   tick = 0;
   gameState = "playing";
   overlay.classList.add("hidden");
+  // Update pyrometer temperature smoothly based on proximity to active geysers
+  const targetTemp = calculateTargetTemp();
+  currentTemp += (targetTemp - currentTemp) * 0.08;
+
   updateHud();
+}
+
+function calculateTargetTemp() {
+  const px = player.x + player.w / 2;
+  const py = player.y + player.h / 2;
+  let heatBonus = 0;
+
+  for (const g of geysers) {
+    const state = getGeyserState(g);
+    if (state === "dormant") continue;
+
+    const gx = g.x + g.w / 2;
+    const gy = state === "erupting" ? Math.max(g.y - g.maxH, Math.min(py, g.y)) : g.y;
+    const dist = Math.hypot(px - gx, py - gy);
+    const maxRange = state === "erupting" ? 260 : 200;
+
+    if (dist < maxRange) {
+      const intensity = 1 - dist / maxRange;
+      const peak = state === "erupting" ? 420 : 120;
+      heatBonus += intensity * peak;
+    }
+  }
+
+  return Math.round(AMBIENT_TEMP + heatBonus);
 }
 
 function updateHud() {
@@ -84,9 +115,15 @@ function updateHud() {
   crystalsStat.textContent = `Crystals: ${collected} / ${crystals.length}`;
   livesStat.textContent = `Shield: ${player.lives}`;
 
-  const activeGeyser = geysers.some((g) => isGeyserErupting(g));
-  const temp = activeGeyser ? 540 : 320;
-  tempStat.textContent = `Temp: ${temp}°C`;
+  const displayTemp = Math.round(currentTemp);
+  tempStat.textContent = `Temp: ${displayTemp}°C`;
+  if (displayTemp >= 280) {
+    tempStat.style.color = "#ff5c5c";
+  } else if (displayTemp >= 120) {
+    tempStat.style.color = "#ffb347";
+  } else {
+    tempStat.style.color = "#5ce1e6";
+  }
 }
 
 function getGeyserState(g) {
@@ -225,7 +262,11 @@ function update() {
           "Shield Overheated!",
           "A scalding geyser eruption overwhelmed your thermal suit."
         );
-        updateHud();
+        // Update pyrometer temperature smoothly based on proximity to active geysers
+  const targetTemp = calculateTargetTemp();
+  currentTemp += (targetTemp - currentTemp) * 0.08;
+
+  updateHud();
         return;
       }
     }
@@ -261,6 +302,10 @@ function update() {
       "All thermal crystals measured and you reached the exit beacon."
     );
   }
+
+  // Update pyrometer temperature smoothly based on proximity to active geysers
+  const targetTemp = calculateTargetTemp();
+  currentTemp += (targetTemp - currentTemp) * 0.08;
 
   updateHud();
 }
@@ -600,6 +645,30 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawPyrometerDisplay() {
+  const displayTemp = Math.round(currentTemp);
+  const color =
+    displayTemp >= 280 ? "#ff5c5c" : displayTemp >= 120 ? "#ffb347" : "#5ce1e6";
+
+  ctx.save();
+  ctx.fillStyle = "rgba(12, 16, 28, 0.82)";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(canvas.width - 156, 14, 142, 42, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#9cb0d9";
+  ctx.font = "10px system-ui, sans-serif";
+  ctx.fillText("PYROMETER", canvas.width - 144, 30);
+
+  ctx.fillStyle = color;
+  ctx.font = "bold 16px Consolas, monospace";
+  ctx.fillText(`${displayTemp} °C`, canvas.width - 144, 48);
+  ctx.restore();
+}
+
 function render() {
   drawBackground();
   drawGeysers();
@@ -609,6 +678,7 @@ function render() {
   drawCrystals();
   drawGoal();
   drawPlayer();
+  drawPyrometerDisplay();
 }
 
 function loop() {
