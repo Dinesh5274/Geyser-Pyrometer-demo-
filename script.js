@@ -11,6 +11,88 @@ const crystalsStat = document.getElementById("crystals-stat");
 const scoreStat = document.getElementById("score-stat");
 const tempStat = document.getElementById("temp-stat");
 const livesStat = document.getElementById("lives-stat");
+const muteBtn = document.getElementById("mute-btn");
+
+let audioCtx = null;
+let isMuted = false;
+let musicInterval = null;
+let musicStep = 0;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) audioCtx = new AudioContextClass();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freq, duration, type = "sine", gainVal = 0.08, endFreq = null) {
+  if (isMuted) return;
+  ensureAudio();
+  if (!audioCtx) return;
+
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+
+  gain.gain.setValueAtTime(gainVal, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playJumpSound() {
+  playTone(220, 0.14, "triangle", 0.09, 480);
+}
+
+function playCollectSound() {
+  playTone(587, 0.09, "sine", 0.09, 880);
+  setTimeout(() => playTone(880, 0.12, "sine", 0.08), 70);
+}
+
+function playGeyserSound() {
+  playTone(130, 0.25, "sawtooth", 0.04, 260);
+}
+
+function playDamageSound() {
+  playTone(190, 0.22, "sawtooth", 0.11, 75);
+}
+
+function playVictorySound() {
+  [523, 659, 784, 1046].forEach((f, idx) => {
+    setTimeout(() => playTone(f, 0.18, "triangle", 0.09), idx * 110);
+  });
+}
+
+function playGameOverSound() {
+  [330, 277, 220].forEach((f, idx) => {
+    setTimeout(() => playTone(f, 0.24, "sawtooth", 0.08), idx * 150);
+  });
+}
+
+function startMusic() {
+  if (musicInterval) return;
+  const notes = [196, 246.94, 293.66, 246.94, 220, 261.63, 329.63, 261.63];
+  musicInterval = setInterval(() => {
+    if (isMuted || gameState !== "playing") return;
+    const freq = notes[musicStep % notes.length];
+    playTone(freq, 0.28, "triangle", 0.035);
+    musicStep += 1;
+  }, 320);
+}
+
+function toggleMute() {
+  isMuted = !isMuted;
+  muteBtn.textContent = isMuted ? "🔇 Sound: OFF" : "🔊 Sound: ON";
+}
 
 const GRAVITY = 0.55;
 const MOVE_SPEED = 4.2;
@@ -177,6 +259,8 @@ function loadLevel(index, keepScore = false) {
   tick = 0;
   gameState = "playing";
   overlay.classList.add("hidden");
+  ensureAudio();
+  startMusic();
   updateHud();
 }
 
@@ -260,9 +344,11 @@ function damagePlayer(knockVx) {
   player.vy = -8.5;
   player.vx = knockVx;
   player.onGround = false;
+  playDamageSound();
 
   if (player.lives <= 0) {
     gameState = "lost";
+    playGameOverSound();
     showEndScreen(
       "Shield Overheated!",
       "Volcanic hazards overwhelmed your thermal suit."
@@ -299,6 +385,7 @@ function update() {
   if (jump && player.onGround) {
     player.vy = JUMP_FORCE;
     player.onGround = false;
+    playJumpSound();
   } else if (!jump && player.vy < -4) {
     // Variable jump height for smooth short-hops when releasing key early
     player.vy *= 0.65;
@@ -357,6 +444,9 @@ function update() {
         type: "steam",
       });
     } else if (state === "erupting" && tick % 2 === 0) {
+      if ((tick + g.phase) % g.period === Math.floor(g.period * 0.6)) {
+        playGeyserSound();
+      }
       geyserParticles.push({
         x: g.x + 6 + Math.random() * (g.w - 12),
         y: g.y - g.maxH * (0.4 + Math.random() * 0.6),
@@ -455,6 +545,7 @@ function update() {
     if (Math.hypot(dx, dy) < c.r + 16) {
       c.collected = true;
       score += c.points;
+      playCollectSound();
       collectEffects.push({
         x: c.x,
         y: c.y,
@@ -479,6 +570,7 @@ function update() {
   if (allCollected && rectsOverlap(player, goal)) {
     const levelBonus = 500 + player.lives * 100;
     score += levelBonus;
+    playVictorySound();
     if (currentLevelIndex < LEVELS.length - 1) {
       gameState = "level_complete";
       showEndScreen(
@@ -1040,7 +1132,12 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyR" && gameState !== "start") {
     resetGame();
   }
+  if (e.code === "KeyM") {
+    toggleMute();
+  }
 });
+
+muteBtn.addEventListener("click", toggleMute);
 
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
