@@ -69,6 +69,7 @@ let fallingRocks = [];
 let rockWarnings = [];
 let score = 0;
 let currentTemp = 32;
+let damageFlashTimer = 0;
 const AMBIENT_TEMP = 32;
 const goal = { x: 855, y: 145, w: 36, h: 60 };
 
@@ -99,6 +100,7 @@ function resetGame() {
   rockWarnings = [];
   score = 0;
   currentTemp = AMBIENT_TEMP;
+  damageFlashTimer = 0;
   tick = 0;
   gameState = "playing";
   overlay.classList.add("hidden");
@@ -137,7 +139,8 @@ function updateHud() {
   const collected = crystals.filter((c) => c.collected).length;
   crystalsStat.textContent = `Items: ${collected} / ${crystals.length}`;
   scoreStat.textContent = `Score: ${score}`;
-  livesStat.textContent = `Shield: ${player.lives}`;
+  const hearts = "♥".repeat(Math.max(0, player.lives)) + "♡".repeat(Math.max(0, 3 - player.lives));
+  livesStat.textContent = `Lives: ${hearts}`;
 
   const displayTemp = Math.round(currentTemp);
   tempStat.textContent = `Temp: ${displayTemp}°C`;
@@ -179,6 +182,7 @@ function damagePlayer(knockVx) {
   if (player.invulnTimer > 0) return;
   player.lives -= 1;
   player.invulnTimer = 75;
+  damageFlashTimer = 14;
   player.vy = -8.5;
   player.vx = knockVx;
   player.onGround = false;
@@ -204,6 +208,7 @@ function update() {
   tick += 1;
 
   if (player.invulnTimer > 0) player.invulnTimer -= 1;
+  if (damageFlashTimer > 0) damageFlashTimer -= 1;
 
   const left = keys.has("ArrowLeft") || keys.has("KeyA");
   const right = keys.has("ArrowRight") || keys.has("KeyD");
@@ -882,6 +887,26 @@ function drawPyrometerDisplay() {
   ctx.restore();
 }
 
+function drawLivesOnCanvas() {
+  ctx.save();
+  ctx.fillStyle = "rgba(12, 16, 28, 0.78)";
+  ctx.beginPath();
+  ctx.roundRect(14, 14, 116, 36, 8);
+  ctx.fill();
+
+  ctx.font = "20px system-ui, sans-serif";
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = i < player.lives ? "#ff4d6d" : "#4a5168";
+    ctx.fillText(i < player.lives ? "♥" : "♡", 26 + i * 32, 39);
+  }
+  ctx.restore();
+
+  if (damageFlashTimer > 0) {
+    ctx.fillStyle = `rgba(255, 45, 45, ${(damageFlashTimer / 14) * 0.28})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
 function render() {
   drawBackground();
   drawGeysers();
@@ -892,6 +917,7 @@ function render() {
   drawCrystals();
   drawGoal();
   drawPlayer();
+  drawLivesOnCanvas();
   drawPyrometerDisplay();
 }
 
