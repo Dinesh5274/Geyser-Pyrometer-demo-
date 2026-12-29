@@ -12,6 +12,7 @@ const scoreStat = document.getElementById("score-stat");
 const tempStat = document.getElementById("temp-stat");
 const livesStat = document.getElementById("lives-stat");
 const muteBtn = document.getElementById("mute-btn");
+const pauseBtn = document.getElementById("pause-btn");
 const instructionsBtn = document.getElementById("instructions-btn");
 const instructionsPanel = document.getElementById("instructions-panel");
 const overlaySoundBtn = document.getElementById("overlay-sound-btn");
@@ -90,6 +91,22 @@ function startMusic() {
     playTone(freq, 0.28, "triangle", 0.035);
     musicStep += 1;
   }, 320);
+}
+
+function togglePause() {
+  if (gameState === "playing") {
+    gameState = "paused";
+    pauseBtn.textContent = "▶ Resume";
+    showEndScreen(
+      "⏸ Game Paused",
+      "Press Esc or click Resume to continue your expedition.",
+      "▶ Resume"
+    );
+  } else if (gameState === "paused") {
+    gameState = "playing";
+    pauseBtn.textContent = "⏸ Pause";
+    overlay.classList.add("hidden");
+  }
 }
 
 function toggleMute() {
@@ -1134,6 +1151,9 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   }
   keys.add(e.code);
+  if (e.code === "Escape") {
+    togglePause();
+  }
   if (e.code === "KeyR" && gameState !== "start") {
     resetGame();
   }
@@ -1143,6 +1163,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 muteBtn.addEventListener("click", toggleMute);
+pauseBtn.addEventListener("click", togglePause);
 overlaySoundBtn.addEventListener("click", toggleMute);
 instructionsBtn.addEventListener("click", () => {
   instructionsPanel.classList.toggle("hidden");
@@ -1157,7 +1178,9 @@ window.addEventListener("blur", () => {
 });
 
 startBtn.addEventListener("click", () => {
-  if (gameState === "level_complete") {
+  if (gameState === "paused") {
+    togglePause();
+  } else if (gameState === "level_complete") {
     loadLevel(currentLevelIndex + 1, true);
   } else {
     resetGame();
