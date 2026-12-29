@@ -402,10 +402,12 @@ function update() {
   // Goal check
   const allCollected = crystals.every((c) => c.collected);
   if (allCollected && rectsOverlap(player, goal)) {
+    const levelBonus = 500 + player.lives * 100;
+    score += levelBonus;
     gameState = "won";
     showEndScreen(
       "Survey Complete!",
-      "All thermal crystals measured and you reached the exit beacon."
+      `All items collected! Objective bonus: +${levelBonus} pts. Final Score: ${score}`
     );
   }
 
@@ -907,6 +909,23 @@ function drawLivesOnCanvas() {
   }
 }
 
+function drawScoreOnCanvas() {
+  ctx.save();
+  ctx.fillStyle = "rgba(12, 16, 28, 0.78)";
+  ctx.beginPath();
+  ctx.roundRect(142, 14, 150, 36, 8);
+  ctx.fill();
+
+  ctx.fillStyle = "#9cb0d9";
+  ctx.font = "10px system-ui, sans-serif";
+  ctx.fillText("SCORE", 154, 28);
+
+  ctx.fillStyle = "#ffd166";
+  ctx.font = "bold 16px Consolas, monospace";
+  ctx.fillText(`${score}`, 154, 44);
+  ctx.restore();
+}
+
 function render() {
   drawBackground();
   drawGeysers();
@@ -918,6 +937,7 @@ function render() {
   drawGoal();
   drawPlayer();
   drawLivesOnCanvas();
+  drawScoreOnCanvas();
   drawPyrometerDisplay();
 }
 
