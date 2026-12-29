@@ -65,10 +65,22 @@ const initialCollectibles = [
 
 let crystals = [];
 let collectEffects = [];
+let fallingRocks = [];
+let rockWarnings = [];
 let score = 0;
 let currentTemp = 32;
 const AMBIENT_TEMP = 32;
 const goal = { x: 855, y: 145, w: 36, h: 60 };
+
+const lavaPools = [
+  { x: 345, y: 489, w: 105, h: 12 },
+  { x: 565, y: 489, w: 70, h: 12 },
+];
+
+const movingHazards = [
+  { x: 350, y: 325, w: 22, h: 22, minX: 330, maxX: 475, vx: 1.7 },
+  { x: 760, y: 175, w: 22, h: 22, minX: 750, maxX: 895, vx: -1.9 },
+];
 
 function resetGame() {
   player.x = 60;
@@ -83,6 +95,8 @@ function resetGame() {
   crystals = initialCollectibles.map((c) => ({ ...c, r: 11, collected: false }));
   geyserParticles = [];
   collectEffects = [];
+  fallingRocks = [];
+  rockWarnings = [];
   score = 0;
   currentTemp = AMBIENT_TEMP;
   tick = 0;
@@ -159,6 +173,23 @@ function rectsOverlap(a, b) {
     a.y < b.y + b.h &&
     a.y + a.h > b.y
   );
+}
+
+function damagePlayer(knockVx) {
+  if (player.invulnTimer > 0) return;
+  player.lives -= 1;
+  player.invulnTimer = 75;
+  player.vy = -8.5;
+  player.vx = knockVx;
+  player.onGround = false;
+
+  if (player.lives <= 0) {
+    gameState = "lost";
+    showEndScreen(
+      "Shield Overheated!",
+      "Volcanic hazards overwhelmed your thermal suit."
+    );
+  }
 }
 
 function showEndScreen(title, text) {
@@ -259,26 +290,69 @@ function update() {
     }
 
     const plume = getGeyserPlume(g);
-    if (plume && player.invulnTimer === 0 && rectsOverlap(player, plume)) {
-      player.lives -= 1;
-      player.invulnTimer = 75;
-      player.vy = -9.5;
-      player.vx = player.x < g.x ? -4.5 : 4.5;
-      player.onGround = false;
-
-      if (player.lives <= 0) {
-        gameState = "lost";
-        showEndScreen(
-          "Shield Overheated!",
-          "A scalding geyser eruption overwhelmed your thermal suit."
-        );
-        // Update pyrometer temperature smoothly based on proximity to active geysers
-  const targetTemp = calculateTargetTemp();
-  currentTemp += (targetTemp - currentTemp) * 0.08;
-
-  updateHud();
+    if (plume && rectsOverlap(player, plume)) {
+      damagePlayer(player.x < g.x ? -4.5 : 4.5);
+      if (gameState === "lost") {
+        updateHud();
         return;
       }
+    }
+  }
+
+  // Lava pool collisions
+  for (const lava of lavaPools) {
+    if (rectsOverlap(player, lava)) {
+      damagePlayer(player.vx >= 0 ? -3.5 : 3.5);
+      if (gameState === "lost") {
+        updateHud();
+        return;
+      }
+    }
+  }
+
+  // Moving hot-steam hazards around platforms
+  for (const mh of movingHazards) {
+    mh.x += mh.vx;
+    if (mh.x <= mh.minX || mh.x + mh.w >= mh.maxX) {
+      mh.vx *= -1;
+    }
+    if (rectsOverlap(player, mh)) {
+      damagePlayer(player.x < mh.x ? -4 : 4);
+      if (gameState === "lost") {
+        updateHud();
+        return;
+      }
+    }
+  }
+
+  // Falling rock warnings & spawns
+  if (tick % 130 === 30) {
+    const rx = 90 + ((tick * 73) % (canvas.width - 180));
+    rockWarnings.push({ x: rx, timer: 45 });
+  }
+  for (let i = rockWarnings.length - 1; i >= 0; i--) {
+    const rw = rockWarnings[i];
+    rw.timer -= 1;
+    if (rw.timer <= 0) {
+      fallingRocks.push({ x: rw.x - 11, y: -24, w: 22, h: 22, vy: 4.8 });
+      rockWarnings.splice(i, 1);
+    }
+  }
+  for (let i = fallingRocks.length - 1; i >= 0; i--) {
+    const fr = fallingRocks[i];
+    fr.y += fr.vy;
+    fr.vy = Math.min(fr.vy + 0.12, 8.5);
+    if (rectsOverlap(player, fr)) {
+      damagePlayer(player.x < fr.x ? -3.5 : 3.5);
+      fallingRocks.splice(i, 1);
+      if (gameState === "lost") {
+        updateHud();
+        return;
+      }
+      continue;
+    }
+    if (fr.y > canvas.height) {
+      fallingRocks.splice(i, 1);
     }
   }
 
@@ -657,7 +731,84 @@ function drawGoal() {
   ctx.strokeRect(goal.x, goal.y, goal.w, goal.h);
 }
 
+function drawHazards() {
+  // Lava pools
+  for (const lava of lavaPools) {
+    const grad = ctx.createLinearGradient(0, lava.y, 0, lava.y + lava.h);
+    grad.addColorStop(0, "#ff9f1c");
+    grad.addColorStop(1, "#d90429");
+    ctx.fillStyle = grad;
+    ctx.fillRect(lava.x, lava.y, lava.w, lava.h);
+
+    // Bubbling magma highlight
+    const bx = lava.x + 12 + ((tick * 1.5) % (lava.w - 24));
+    ctx.fillStyle = "#ffe66d";
+    ctx.beginPath();
+    ctx.arc(bx, lava.y + 4, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Moving hot-steam hazards
+  for (const mh of movingHazards) {
+    ctx.save();
+    ctx.translate(mh.x + mh.w / 2, mh.y + mh.h / 2);
+    const pulse = 1 + Math.sin(tick * 0.25) * 0.12;
+    ctx.fillStyle = "rgba(255, 92, 92, 0.35)";
+    ctx.beginPath();
+    ctx.arc(0, 0, 15 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ff5c5c";
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffe5d9";
+    ctx.beginPath();
+    ctx.arc(-2, -2, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Falling rock warnings
+  for (const rw of rockWarnings) {
+    const alpha = 0.4 + 0.6 * Math.abs(Math.sin(tick * 0.35));
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 92, 92, ${alpha * 0.5})`;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(rw.x, 28);
+    ctx.lineTo(rw.x, 495);
+    ctx.stroke();
+
+    ctx.fillStyle = `rgba(255, 92, 92, ${alpha})`;
+    ctx.font = "bold 18px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("!", rw.x, 24);
+    ctx.restore();
+  }
+
+  // Falling volcanic rocks
+  for (const fr of fallingRocks) {
+    ctx.fillStyle = "#4a3b47";
+    ctx.beginPath();
+    ctx.moveTo(fr.x + fr.w / 2, fr.y);
+    ctx.lineTo(fr.x + fr.w, fr.y + fr.h * 0.4);
+    ctx.lineTo(fr.x + fr.w * 0.75, fr.y + fr.h);
+    ctx.lineTo(fr.x + fr.w * 0.2, fr.y + fr.h * 0.9);
+    ctx.lineTo(fr.x, fr.y + fr.h * 0.35);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "#ff7b3b";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+}
+
 function drawPlayer() {
+  if (player.invulnTimer > 0 && Math.floor(player.invulnTimer / 5) % 2 === 0) {
+    return;
+  }
   const isWalking = player.onGround && Math.abs(player.vx) > 0.35;
   const walkCycle = isWalking ? Math.sin(tick * 0.35) : 0;
   const idleBob = !isWalking && player.onGround ? Math.sin(tick * 0.08) * 1.2 : 0;
@@ -737,6 +888,7 @@ function render() {
   drawPlatforms();
   drawHotSprings();
   drawRocks();
+  drawHazards();
   drawCrystals();
   drawGoal();
   drawPlayer();
