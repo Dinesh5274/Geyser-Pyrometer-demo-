@@ -12,6 +12,9 @@ const scoreStat = document.getElementById("score-stat");
 const tempStat = document.getElementById("temp-stat");
 const livesStat = document.getElementById("lives-stat");
 const muteBtn = document.getElementById("mute-btn");
+const instructionsBtn = document.getElementById("instructions-btn");
+const instructionsPanel = document.getElementById("instructions-panel");
+const overlaySoundBtn = document.getElementById("overlay-sound-btn");
 
 let audioCtx = null;
 let isMuted = false;
@@ -91,7 +94,9 @@ function startMusic() {
 
 function toggleMute() {
   isMuted = !isMuted;
-  muteBtn.textContent = isMuted ? "🔇 Sound: OFF" : "🔊 Sound: ON";
+  const label = isMuted ? "🔇 Sound: OFF" : "🔊 Sound: ON";
+  muteBtn.textContent = label;
+  overlaySoundBtn.textContent = label;
 }
 
 const GRAVITY = 0.55;
@@ -1138,6 +1143,10 @@ window.addEventListener("keydown", (e) => {
 });
 
 muteBtn.addEventListener("click", toggleMute);
+overlaySoundBtn.addEventListener("click", toggleMute);
+instructionsBtn.addEventListener("click", () => {
+  instructionsPanel.classList.toggle("hidden");
+});
 
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
