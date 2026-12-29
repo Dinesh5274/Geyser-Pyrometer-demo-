@@ -17,6 +17,9 @@ const instructionsBtn = document.getElementById("instructions-btn");
 const instructionsPanel = document.getElementById("instructions-panel");
 const overlaySoundBtn = document.getElementById("overlay-sound-btn");
 const menuBtn = document.getElementById("menu-btn");
+const touchLeft = document.getElementById("touch-left");
+const touchRight = document.getElementById("touch-right");
+const touchJump = document.getElementById("touch-jump");
 
 let audioCtx = null;
 let isMuted = false;
@@ -1182,6 +1185,26 @@ window.addEventListener("keydown", (e) => {
 muteBtn.addEventListener("click", toggleMute);
 pauseBtn.addEventListener("click", togglePause);
 menuBtn.addEventListener("click", goToMainMenu);
+
+function bindTouchControl(btn, keyCode) {
+  if (!btn) return;
+  const press = (e) => {
+    e.preventDefault();
+    keys.add(keyCode);
+  };
+  const release = (e) => {
+    e.preventDefault();
+    keys.delete(keyCode);
+  };
+  btn.addEventListener("pointerdown", press);
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointercancel", release);
+  btn.addEventListener("pointerleave", release);
+}
+
+bindTouchControl(touchLeft, "ArrowLeft");
+bindTouchControl(touchRight, "ArrowRight");
+bindTouchControl(touchJump, "Space");
 overlaySoundBtn.addEventListener("click", toggleMute);
 instructionsBtn.addEventListener("click", () => {
   instructionsPanel.classList.toggle("hidden");
