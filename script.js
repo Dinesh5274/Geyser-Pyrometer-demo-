@@ -33,12 +33,13 @@ const player = {
 
 const platforms = [
   { x: 0, y: 495, w: 960, h: 45 },
-  { x: 140, y: 410, w: 150, h: 18 },
-  { x: 350, y: 340, w: 150, h: 18 },
-  { x: 560, y: 270, w: 140, h: 18 },
-  { x: 760, y: 205, w: 160, h: 18 },
-  { x: 120, y: 220, w: 130, h: 18 },
-  { x: 360, y: 155, w: 140, h: 18 },
+  { x: 120, y: 420, w: 140, h: 20 },
+  { x: 330, y: 355, w: 165, h: 22 },
+  { x: 555, y: 285, w: 135, h: 20 },
+  { x: 750, y: 205, w: 175, h: 22 },
+  { x: 95, y: 235, w: 130, h: 20 },
+  { x: 345, y: 165, w: 155, h: 22 },
+  { x: 580, y: 140, w: 110, h: 18 },
 ];
 
 const geysers = [
@@ -370,12 +371,33 @@ function drawRocks() {
 
 function drawPlatforms() {
   for (const p of platforms) {
+    // Basalt rock body
     ctx.fillStyle = "#272134";
     ctx.fillRect(p.x, p.y, p.w, p.h);
 
-    // Warm mineral crust on top
+    // Volcanic rock facets / jagged underside on elevated platforms
+    if (p.h <= 30) {
+      ctx.fillStyle = "#1d1828";
+      for (let rx = p.x + 8; rx < p.x + p.w - 12; rx += 28) {
+        ctx.beginPath();
+        ctx.moveTo(rx, p.y + p.h);
+        ctx.lineTo(rx + 10, p.y + p.h + 6);
+        ctx.lineTo(rx + 20, p.y + p.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Subtle rock highlights
+      ctx.fillStyle = "#3a314d";
+      for (let hx = p.x + 12; hx < p.x + p.w - 20; hx += 36) {
+        ctx.fillRect(hx, p.y + 7, 16, 4);
+      }
+    }
+
+    // Warm mineral / magma crust on top surface
     ctx.fillStyle = "#ff8547";
     ctx.fillRect(p.x, p.y, p.w, 4);
+    ctx.fillStyle = "rgba(255, 210, 120, 0.45)";
+    ctx.fillRect(p.x, p.y, p.w, 1.5);
 
     // Subtle magma veins on ground
     if (p.h > 30) {
