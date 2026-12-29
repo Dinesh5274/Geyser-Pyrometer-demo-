@@ -56,6 +56,21 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
+#mute-btn {
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 145, 77, 0.45);
+  border-radius: 6px;
+  background: rgba(255, 145, 77, 0.16);
+  color: #f4f6fb;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#mute-btn:hover {
+  background: rgba(255, 145, 77, 0.3);
+}
+
 .canvas-wrap {
   position: relative;
   width: 100%;
