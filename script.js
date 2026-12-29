@@ -6,6 +6,7 @@ const overlayTitle = document.getElementById("overlay-title");
 const overlayText = document.getElementById("overlay-text");
 const startBtn = document.getElementById("start-btn");
 
+const levelStat = document.getElementById("level-stat");
 const crystalsStat = document.getElementById("crystals-stat");
 const scoreStat = document.getElementById("score-stat");
 const tempStat = document.getElementById("temp-stat");
@@ -16,8 +17,9 @@ const MOVE_SPEED = 4.2;
 const JUMP_FORCE = -11.5;
 
 const keys = new Set();
-let gameState = "start"; // "start" | "playing" | "won" | "lost"
+let gameState = "start"; // "start" | "playing" | "level_complete" | "won" | "lost"
 let tick = 0;
+let currentLevelIndex = 0;
 
 const player = {
   x: 60,
@@ -32,38 +34,110 @@ const player = {
   invulnTimer: 0,
 };
 
-const platforms = [
-  { x: 0, y: 495, w: 960, h: 45 },
-  { x: 120, y: 420, w: 140, h: 20 },
-  { x: 330, y: 355, w: 165, h: 22 },
-  { x: 555, y: 285, w: 135, h: 20 },
-  { x: 750, y: 205, w: 175, h: 22 },
-  { x: 95, y: 235, w: 130, h: 20 },
-  { x: 345, y: 165, w: 155, h: 22 },
-  { x: 580, y: 140, w: 110, h: 18 },
+const LEVELS = [
+  {
+    name: "Level 1: Geothermal Foothills",
+    rockInterval: 200,
+    platforms: [
+      { x: 0, y: 495, w: 960, h: 45 },
+      { x: 130, y: 420, w: 170, h: 20 },
+      { x: 360, y: 350, w: 170, h: 20 },
+      { x: 590, y: 280, w: 170, h: 20 },
+      { x: 760, y: 210, w: 170, h: 20 },
+    ],
+    geysers: [{ x: 315, y: 495, w: 36, maxH: 170, period: 190, phase: 0 }],
+    lavaPools: [{ x: 460, y: 489, w: 80, h: 12 }],
+    movingHazards: [],
+    collectibles: [
+      { x: 215, y: 385, type: "crystal", points: 100 },
+      { x: 445, y: 315, type: "crystal", points: 100 },
+      { x: 675, y: 245, type: "sensor", points: 150 },
+      { x: 260, y: 465, type: "sensor", points: 150 },
+      { x: 800, y: 175, type: "crystal", points: 100 },
+    ],
+    goal: { x: 865, y: 150, w: 36, h: 60 },
+  },
+  {
+    name: "Level 2: Boiling Ridge",
+    rockInterval: 145,
+    platforms: [
+      { x: 0, y: 495, w: 960, h: 45 },
+      { x: 120, y: 420, w: 145, h: 20 },
+      { x: 335, y: 350, w: 155, h: 22 },
+      { x: 125, y: 255, w: 135, h: 20 },
+      { x: 365, y: 190, w: 150, h: 20 },
+      { x: 585, y: 260, w: 140, h: 20 },
+      { x: 760, y: 195, w: 165, h: 22 },
+    ],
+    geysers: [
+      { x: 290, y: 495, w: 36, maxH: 195, period: 175, phase: 0 },
+      { x: 530, y: 495, w: 36, maxH: 230, period: 205, phase: 80 },
+    ],
+    lavaPools: [
+      { x: 350, y: 489, w: 95, h: 12 },
+      { x: 615, y: 489, w: 80, h: 12 },
+    ],
+    movingHazards: [
+      { x: 355, y: 320, w: 22, h: 22, minX: 335, maxX: 468, vx: 1.6 },
+    ],
+    collectibles: [
+      { x: 190, y: 385, type: "crystal", points: 100 },
+      { x: 410, y: 315, type: "crystal", points: 100 },
+      { x: 185, y: 220, type: "sensor", points: 150 },
+      { x: 435, y: 155, type: "crystal", points: 100 },
+      { x: 650, y: 225, type: "sensor", points: 150 },
+      { x: 480, y: 465, type: "sensor", points: 150 },
+      { x: 800, y: 160, type: "crystal", points: 100 },
+    ],
+    goal: { x: 865, y: 135, w: 36, h: 60 },
+  },
+  {
+    name: "Level 3: Magma Caldera",
+    rockInterval: 95,
+    platforms: [
+      { x: 0, y: 495, w: 960, h: 45 },
+      { x: 115, y: 420, w: 130, h: 20 },
+      { x: 330, y: 355, w: 155, h: 22 },
+      { x: 555, y: 285, w: 135, h: 20 },
+      { x: 750, y: 205, w: 175, h: 22 },
+      { x: 95, y: 235, w: 130, h: 20 },
+      { x: 345, y: 165, w: 155, h: 22 },
+      { x: 580, y: 140, w: 110, h: 18 },
+    ],
+    geysers: [
+      { x: 295, y: 495, w: 36, maxH: 185, period: 175, phase: 0 },
+      { x: 515, y: 495, w: 36, maxH: 230, period: 215, phase: 80 },
+      { x: 710, y: 495, w: 36, maxH: 265, period: 190, phase: 135 },
+    ],
+    lavaPools: [
+      { x: 345, y: 489, w: 105, h: 12 },
+      { x: 565, y: 489, w: 70, h: 12 },
+    ],
+    movingHazards: [
+      { x: 350, y: 325, w: 22, h: 22, minX: 330, maxX: 475, vx: 1.9 },
+      { x: 760, y: 175, w: 22, h: 22, minX: 750, maxX: 895, vx: -2.1 },
+    ],
+    collectibles: [
+      { x: 190, y: 385, type: "crystal", points: 100 },
+      { x: 415, y: 320, type: "crystal", points: 100 },
+      { x: 160, y: 200, type: "crystal", points: 100 },
+      { x: 420, y: 130, type: "crystal", points: 100 },
+      { x: 620, y: 250, type: "crystal", points: 100 },
+      { x: 250, y: 465, type: "sensor", points: 150 },
+      { x: 470, y: 465, type: "sensor", points: 150 },
+      { x: 635, y: 105, type: "sensor", points: 150 },
+      { x: 800, y: 170, type: "sensor", points: 150 },
+    ],
+    goal: { x: 855, y: 145, w: 36, h: 60 },
+  },
 ];
 
-const geysers = [
-  { x: 295, y: 495, w: 36, maxH: 185, period: 175, phase: 0 },
-  { x: 515, y: 495, w: 36, maxH: 230, period: 215, phase: 80 },
-  { x: 710, y: 495, w: 36, maxH: 265, period: 190, phase: 135 },
-];
-
-let geyserParticles = [];
-
-const initialCollectibles = [
-  { x: 190, y: 385, type: "crystal", points: 100 },
-  { x: 415, y: 320, type: "crystal", points: 100 },
-  { x: 160, y: 200, type: "crystal", points: 100 },
-  { x: 420, y: 130, type: "crystal", points: 100 },
-  { x: 620, y: 250, type: "crystal", points: 100 },
-  { x: 250, y: 465, type: "sensor", points: 150 },
-  { x: 470, y: 465, type: "sensor", points: 150 },
-  { x: 635, y: 105, type: "sensor", points: 150 },
-  { x: 800, y: 170, type: "sensor", points: 150 },
-];
-
+let platforms = [];
+let geysers = [];
+let lavaPools = [];
+let movingHazards = [];
 let crystals = [];
+let geyserParticles = [];
 let collectEffects = [];
 let fallingRocks = [];
 let rockWarnings = [];
@@ -71,19 +145,19 @@ let score = 0;
 let currentTemp = 32;
 let damageFlashTimer = 0;
 const AMBIENT_TEMP = 32;
-const goal = { x: 855, y: 145, w: 36, h: 60 };
+let goal = { x: 855, y: 145, w: 36, h: 60 };
 
-const lavaPools = [
-  { x: 345, y: 489, w: 105, h: 12 },
-  { x: 565, y: 489, w: 70, h: 12 },
-];
+function loadLevel(index, keepScore = false) {
+  currentLevelIndex = index;
+  const lvl = LEVELS[currentLevelIndex];
 
-const movingHazards = [
-  { x: 350, y: 325, w: 22, h: 22, minX: 330, maxX: 475, vx: 1.7 },
-  { x: 760, y: 175, w: 22, h: 22, minX: 750, maxX: 895, vx: -1.9 },
-];
+  platforms = lvl.platforms.map((p) => ({ ...p }));
+  geysers = lvl.geysers.map((g) => ({ ...g }));
+  lavaPools = lvl.lavaPools.map((l) => ({ ...l }));
+  movingHazards = lvl.movingHazards.map((m) => ({ ...m }));
+  crystals = lvl.collectibles.map((c) => ({ ...c, r: 11, collected: false }));
+  goal = { ...lvl.goal };
 
-function resetGame() {
   player.x = 60;
   player.y = 495 - player.h;
   player.vx = 0;
@@ -93,22 +167,21 @@ function resetGame() {
   player.lives = 3;
   player.invulnTimer = 0;
 
-  crystals = initialCollectibles.map((c) => ({ ...c, r: 11, collected: false }));
   geyserParticles = [];
   collectEffects = [];
   fallingRocks = [];
   rockWarnings = [];
-  score = 0;
+  if (!keepScore) score = 0;
   currentTemp = AMBIENT_TEMP;
   damageFlashTimer = 0;
   tick = 0;
   gameState = "playing";
   overlay.classList.add("hidden");
-  // Update pyrometer temperature smoothly based on proximity to active geysers
-  const targetTemp = calculateTargetTemp();
-  currentTemp += (targetTemp - currentTemp) * 0.08;
-
   updateHud();
+}
+
+function resetGame() {
+  loadLevel(0, false);
 }
 
 function calculateTargetTemp() {
@@ -137,6 +210,7 @@ function calculateTargetTemp() {
 
 function updateHud() {
   const collected = crystals.filter((c) => c.collected).length;
+  levelStat.textContent = `Level: ${currentLevelIndex + 1} / ${LEVELS.length}`;
   crystalsStat.textContent = `Items: ${collected} / ${crystals.length}`;
   scoreStat.textContent = `Score: ${score}`;
   const hearts = "♥".repeat(Math.max(0, player.lives)) + "♡".repeat(Math.max(0, 3 - player.lives));
@@ -196,10 +270,10 @@ function damagePlayer(knockVx) {
   }
 }
 
-function showEndScreen(title, text) {
+function showEndScreen(title, text, btnLabel = "Play Again") {
   overlayTitle.textContent = title;
   overlayText.textContent = text;
-  startBtn.textContent = "Play Again";
+  startBtn.textContent = btnLabel;
   overlay.classList.remove("hidden");
 }
 
@@ -331,7 +405,8 @@ function update() {
   }
 
   // Falling rock warnings & spawns
-  if (tick % 130 === 30) {
+  const rockInterval = LEVELS[currentLevelIndex].rockInterval;
+  if (tick % rockInterval === 30) {
     const rx = 90 + ((tick * 73) % (canvas.width - 180));
     rockWarnings.push({ x: rx, timer: 45 });
   }
@@ -404,11 +479,21 @@ function update() {
   if (allCollected && rectsOverlap(player, goal)) {
     const levelBonus = 500 + player.lives * 100;
     score += levelBonus;
-    gameState = "won";
-    showEndScreen(
-      "Survey Complete!",
-      `All items collected! Objective bonus: +${levelBonus} pts. Final Score: ${score}`
-    );
+    if (currentLevelIndex < LEVELS.length - 1) {
+      gameState = "level_complete";
+      showEndScreen(
+        `Level ${currentLevelIndex + 1} Complete!`,
+        `Objective bonus: +${levelBonus} pts. Score: ${score}`,
+        "Next Level"
+      );
+    } else {
+      gameState = "won";
+      showEndScreen(
+        "Expedition Complete!",
+        `All 3 levels conquered! Final Score: ${score}`,
+        "Play Again"
+      );
+    }
   }
 
   // Update pyrometer temperature smoothly based on proximity to active geysers
@@ -965,6 +1050,12 @@ window.addEventListener("blur", () => {
   keys.clear();
 });
 
-startBtn.addEventListener("click", resetGame);
+startBtn.addEventListener("click", () => {
+  if (gameState === "level_complete") {
+    loadLevel(currentLevelIndex + 1, true);
+  } else {
+    resetGame();
+  }
+});
 
 loop();
