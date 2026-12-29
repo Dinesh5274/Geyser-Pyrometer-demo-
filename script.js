@@ -7,6 +7,7 @@ const overlayText = document.getElementById("overlay-text");
 const startBtn = document.getElementById("start-btn");
 
 const crystalsStat = document.getElementById("crystals-stat");
+const scoreStat = document.getElementById("score-stat");
 const tempStat = document.getElementById("temp-stat");
 const livesStat = document.getElementById("lives-stat");
 
@@ -50,15 +51,21 @@ const geysers = [
 
 let geyserParticles = [];
 
-const initialCrystals = [
-  { x: 205, y: 375 },
-  { x: 415, y: 305 },
-  { x: 175, y: 185 },
-  { x: 420, y: 120 },
-  { x: 620, y: 235 },
+const initialCollectibles = [
+  { x: 190, y: 385, type: "crystal", points: 100 },
+  { x: 415, y: 320, type: "crystal", points: 100 },
+  { x: 160, y: 200, type: "crystal", points: 100 },
+  { x: 420, y: 130, type: "crystal", points: 100 },
+  { x: 620, y: 250, type: "crystal", points: 100 },
+  { x: 250, y: 465, type: "sensor", points: 150 },
+  { x: 470, y: 465, type: "sensor", points: 150 },
+  { x: 635, y: 105, type: "sensor", points: 150 },
+  { x: 800, y: 170, type: "sensor", points: 150 },
 ];
 
 let crystals = [];
+let collectEffects = [];
+let score = 0;
 let currentTemp = 32;
 const AMBIENT_TEMP = 32;
 const goal = { x: 855, y: 145, w: 36, h: 60 };
@@ -73,8 +80,10 @@ function resetGame() {
   player.lives = 3;
   player.invulnTimer = 0;
 
-  crystals = initialCrystals.map((c) => ({ ...c, r: 11, collected: false }));
+  crystals = initialCollectibles.map((c) => ({ ...c, r: 11, collected: false }));
   geyserParticles = [];
+  collectEffects = [];
+  score = 0;
   currentTemp = AMBIENT_TEMP;
   tick = 0;
   gameState = "playing";
@@ -112,7 +121,8 @@ function calculateTargetTemp() {
 
 function updateHud() {
   const collected = crystals.filter((c) => c.collected).length;
-  crystalsStat.textContent = `Crystals: ${collected} / ${crystals.length}`;
+  crystalsStat.textContent = `Items: ${collected} / ${crystals.length}`;
+  scoreStat.textContent = `Score: ${score}`;
   livesStat.textContent = `Shield: ${player.lives}`;
 
   const displayTemp = Math.round(currentTemp);
@@ -283,14 +293,31 @@ function update() {
     if (pt.life <= 0) geyserParticles.splice(i, 1);
   }
 
-  // Collect thermal crystals
+  // Collect energy crystals & temperature sensors
   for (const c of crystals) {
     if (c.collected) continue;
     const dx = player.x + player.w / 2 - c.x;
     const dy = player.y + player.h / 2 - c.y;
     if (Math.hypot(dx, dy) < c.r + 16) {
       c.collected = true;
+      score += c.points;
+      collectEffects.push({
+        x: c.x,
+        y: c.y,
+        r: 8,
+        life: 28,
+        label: `+${c.points}`,
+        color: c.type === "crystal" ? "#ffd166" : "#5ce1e6",
+      });
     }
+  }
+
+  for (let i = collectEffects.length - 1; i >= 0; i--) {
+    const ef = collectEffects[i];
+    ef.r += 1.4;
+    ef.y -= 0.9;
+    ef.life -= 1;
+    if (ef.life <= 0) collectEffects.splice(i, 1);
   }
 
   // Goal check
@@ -573,15 +600,50 @@ function drawCrystals() {
   for (const c of crystals) {
     if (c.collected) continue;
     ctx.save();
-    ctx.translate(c.x, c.y + Math.sin(tick * 0.08) * 3);
-    ctx.fillStyle = "#ffd166";
+    ctx.translate(c.x, c.y + Math.sin(tick * 0.08 + c.x * 0.02) * 3);
+
+    if (c.type === "crystal") {
+      // Energy crystal
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.moveTo(0, -c.r);
+      ctx.lineTo(c.r * 0.8, 0);
+      ctx.lineTo(0, c.r);
+      ctx.lineTo(-c.r * 0.8, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.fillRect(-2, -6, 3, 6);
+    } else {
+      // Temperature sensor probe
+      ctx.fillStyle = "#5ce1e6";
+      ctx.beginPath();
+      ctx.roundRect(-7, -9, 14, 18, 4);
+      ctx.fill();
+      ctx.fillStyle = "#ff914d";
+      ctx.fillRect(-2, -13, 4, 5);
+      ctx.fillStyle = "#121624";
+      ctx.fillRect(-4, -4, 8, 6);
+    }
+
+    ctx.restore();
+  }
+
+  // Collection ring & floating score effects
+  for (const ef of collectEffects) {
+    const alpha = Math.max(0, ef.life / 28);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = ef.color;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, -c.r);
-    ctx.lineTo(c.r * 0.8, 0);
-    ctx.lineTo(0, c.r);
-    ctx.lineTo(-c.r * 0.8, 0);
-    ctx.closePath();
-    ctx.fill();
+    ctx.arc(ef.x, ef.y, ef.r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = ef.color;
+    ctx.font = "bold 13px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(ef.label, ef.x, ef.y - 10);
     ctx.restore();
   }
 }
