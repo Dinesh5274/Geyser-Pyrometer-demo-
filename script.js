@@ -121,15 +121,13 @@ function update() {
   const right = keys.has("ArrowRight") || keys.has("KeyD");
   const jump = keys.has("ArrowUp") || keys.has("KeyW") || keys.has("Space");
 
-  if (left && !right) {
-    player.vx = -MOVE_SPEED;
-    player.facing = -1;
-  } else if (right && !left) {
-    player.vx = MOVE_SPEED;
-    player.facing = 1;
-  } else {
-    player.vx *= 0.78;
-  }
+  const targetVx = left && !right ? -MOVE_SPEED : right && !left ? MOVE_SPEED : 0;
+  const accel = player.onGround ? 0.32 : 0.2;
+  player.vx += (targetVx - player.vx) * accel;
+  if (Math.abs(player.vx) < 0.05 && targetVx === 0) player.vx = 0;
+
+  if (left && !right) player.facing = -1;
+  else if (right && !left) player.facing = 1;
 
   if (jump && player.onGround) {
     player.vy = JUMP_FORCE;
@@ -141,13 +139,20 @@ function update() {
 
   // Horizontal movement & collision
   player.x += player.vx;
-  if (player.x < 0) player.x = 0;
-  if (player.x + player.w > canvas.width) player.x = canvas.width - player.w;
+  if (player.x < 0) {
+    player.x = 0;
+    player.vx = 0;
+  }
+  if (player.x + player.w > canvas.width) {
+    player.x = canvas.width - player.w;
+    player.vx = 0;
+  }
 
   for (const p of platforms) {
     if (rectsOverlap(player, p)) {
       if (player.vx > 0) player.x = p.x - player.w;
       else if (player.vx < 0) player.x = p.x + p.w;
+      player.vx = 0;
     }
   }
 
@@ -523,6 +528,10 @@ window.addEventListener("keydown", (e) => {
 
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
+});
+
+window.addEventListener("blur", () => {
+  keys.clear();
 });
 
 startBtn.addEventListener("click", resetGame);
