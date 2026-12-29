@@ -20,11 +20,12 @@ let tick = 0;
 
 const player = {
   x: 60,
-  y: 420,
+  y: 457,
   w: 28,
   h: 38,
   vx: 0,
   vy: 0,
+  facing: 1,
   onGround: false,
   lives: 3,
   invulnTimer: 0,
@@ -59,9 +60,10 @@ const goal = { x: 855, y: 145, w: 36, h: 60 };
 
 function resetGame() {
   player.x = 60;
-  player.y = 420;
+  player.y = 495 - player.h;
   player.vx = 0;
   player.vy = 0;
+  player.facing = 1;
   player.onGround = false;
   player.lives = 3;
   player.invulnTimer = 0;
@@ -119,9 +121,15 @@ function update() {
   const right = keys.has("ArrowRight") || keys.has("KeyD");
   const jump = keys.has("ArrowUp") || keys.has("KeyW") || keys.has("Space");
 
-  if (left && !right) player.vx = -MOVE_SPEED;
-  else if (right && !left) player.vx = MOVE_SPEED;
-  else player.vx *= 0.78;
+  if (left && !right) {
+    player.vx = -MOVE_SPEED;
+    player.facing = -1;
+  } else if (right && !left) {
+    player.vx = MOVE_SPEED;
+    player.facing = 1;
+  } else {
+    player.vx *= 0.78;
+  }
 
   if (jump && player.onGround) {
     player.vy = JUMP_FORCE;
@@ -437,11 +445,53 @@ function drawGoal() {
 }
 
 function drawPlayer() {
-  ctx.fillStyle = "#4cc9f0";
-  ctx.fillRect(player.x, player.y, player.w, player.h);
-  // Pyrometer visor
+  const isWalking = player.onGround && Math.abs(player.vx) > 0.35;
+  const walkCycle = isWalking ? Math.sin(tick * 0.35) : 0;
+  const idleBob = !isWalking && player.onGround ? Math.sin(tick * 0.08) * 1.2 : 0;
+
+  ctx.save();
+  ctx.translate(player.x + player.w / 2, player.y + player.h / 2 + idleBob);
+  ctx.scale(player.facing, 1);
+
+  // Thermal backpack / oxygen tank
+  ctx.fillStyle = "#d9534f";
+  ctx.fillRect(-14, -7, 6, 15);
+  ctx.fillStyle = "#f0ad4e";
+  ctx.fillRect(-13, -5, 4, 4);
+
+  // Legs & protective boots (walking stride)
+  const legSwing = walkCycle * 4;
+  ctx.fillStyle = "#2b3248";
+  ctx.fillRect(-7 + legSwing, 8, 5, 8);
+  ctx.fillRect(2 - legSwing, 8, 5, 8);
   ctx.fillStyle = "#ff914d";
-  ctx.fillRect(player.x + 6, player.y + 8, player.w - 12, 8);
+  ctx.fillRect(-8 + legSwing, 15, 7, 4);
+  ctx.fillRect(1 - legSwing, 15, 7, 4);
+
+  // Heat-resistant suit torso
+  ctx.fillStyle = "#e6eef8";
+  ctx.fillRect(-9, -6, 18, 15);
+  // Utility belt
+  ctx.fillStyle = "#3b4259";
+  ctx.fillRect(-9, 4, 18, 3);
+
+  // Arm with slight swing
+  ctx.fillStyle = "#c9d6e8";
+  ctx.fillRect(-2 - legSwing * 0.6, -4, 5, 10);
+
+  // Protective helmet
+  ctx.fillStyle = "#f4f6fb";
+  ctx.beginPath();
+  ctx.roundRect(-10, -19, 20, 14, 5);
+  ctx.fill();
+
+  // Glowing pyrometer visor
+  ctx.fillStyle = "#4cc9f0";
+  ctx.fillRect(0, -15, 9, 6);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+  ctx.fillRect(2, -14, 4, 2);
+
+  ctx.restore();
 }
 
 function render() {
