@@ -43,10 +43,12 @@ const platforms = [
 ];
 
 const geysers = [
-  { x: 295, y: 495, w: 36, maxH: 185, period: 160, phase: 0 },
-  { x: 515, y: 495, w: 36, maxH: 230, period: 180, phase: 70 },
-  { x: 710, y: 495, w: 36, maxH: 270, period: 170, phase: 110 },
+  { x: 295, y: 495, w: 36, maxH: 185, period: 175, phase: 0 },
+  { x: 515, y: 495, w: 36, maxH: 230, period: 215, phase: 80 },
+  { x: 710, y: 495, w: 36, maxH: 265, period: 190, phase: 135 },
 ];
+
+let geyserParticles = [];
 
 const initialCrystals = [
   { x: 205, y: 375 },
@@ -70,6 +72,7 @@ function resetGame() {
   player.invulnTimer = 0;
 
   crystals = initialCrystals.map((c) => ({ ...c, r: 11, collected: false }));
+  geyserParticles = [];
   tick = 0;
   gameState = "playing";
   overlay.classList.add("hidden");
@@ -86,14 +89,20 @@ function updateHud() {
   tempStat.textContent = `Temp: ${temp}°C`;
 }
 
+function getGeyserState(g) {
+  const ratio = ((tick + g.phase) % g.period) / g.period;
+  if (ratio < 0.42) return "dormant";
+  if (ratio < 0.6) return "warning";
+  return "erupting";
+}
+
 function isGeyserErupting(g) {
-  const cycle = (tick + g.phase) % g.period;
-  return cycle < g.period * 0.55;
+  return getGeyserState(g) === "erupting";
 }
 
 function getGeyserPlume(g) {
   if (!isGeyserErupting(g)) return null;
-  return { x: g.x, y: g.y - g.maxH, w: g.w, h: g.maxH };
+  return { x: g.x + 4, y: g.y - g.maxH, w: g.w - 8, h: g.maxH };
 }
 
 function rectsOverlap(a, b) {
@@ -177,13 +186,60 @@ function update() {
     }
   }
 
-  // Geyser steam boost
+  // Dangerous geyser eruption check & particle spawning
   for (const g of geysers) {
-    const plume = getGeyserPlume(g);
-    if (plume && rectsOverlap(player, plume)) {
-      player.vy = -12.5;
-      player.onGround = false;
+    const state = getGeyserState(g);
+    if (state === "warning" && tick % 6 === 0) {
+      geyserParticles.push({
+        x: g.x + 8 + Math.random() * (g.w - 16),
+        y: g.y - 14,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: -1.8 - Math.random() * 1.4,
+        r: 3 + Math.random() * 3,
+        life: 26,
+        type: "steam",
+      });
+    } else if (state === "erupting" && tick % 2 === 0) {
+      geyserParticles.push({
+        x: g.x + 6 + Math.random() * (g.w - 12),
+        y: g.y - g.maxH * (0.4 + Math.random() * 0.6),
+        vx: (Math.random() - 0.5) * 3.2,
+        vy: -2.5 - Math.random() * 2.5,
+        r: 2.5 + Math.random() * 2.5,
+        life: 32,
+        type: Math.random() < 0.55 ? "water" : "steam",
+      });
     }
+
+    const plume = getGeyserPlume(g);
+    if (plume && player.invulnTimer === 0 && rectsOverlap(player, plume)) {
+      player.lives -= 1;
+      player.invulnTimer = 75;
+      player.vy = -9.5;
+      player.vx = player.x < g.x ? -4.5 : 4.5;
+      player.onGround = false;
+
+      if (player.lives <= 0) {
+        gameState = "lost";
+        showEndScreen(
+          "Shield Overheated!",
+          "A scalding geyser eruption overwhelmed your thermal suit."
+        );
+        updateHud();
+        return;
+      }
+    }
+  }
+
+  // Update geyser water & steam particles
+  for (let i = geyserParticles.length - 1; i >= 0; i--) {
+    const pt = geyserParticles[i];
+    pt.x += pt.vx;
+    pt.y += pt.vy;
+    if (pt.type === "water") pt.vy += 0.18;
+    else pt.r += 0.12;
+    pt.life -= 1;
+    if (pt.life <= 0) geyserParticles.splice(i, 1);
   }
 
   // Collect thermal crystals
@@ -417,6 +473,8 @@ function drawPlatforms() {
 
 function drawGeysers() {
   for (const g of geysers) {
+    const state = getGeyserState(g);
+
     // Rocky geyser cone
     ctx.fillStyle = "#4a3338";
     ctx.beginPath();
@@ -427,24 +485,42 @@ function drawGeysers() {
     ctx.closePath();
     ctx.fill();
 
+    // Warning glow & bubbling before eruption
+    if (state === "warning") {
+      const pulse = 0.5 + 0.5 * Math.sin(tick * 0.45);
+      ctx.fillStyle = `rgba(255, 110, 45, ${0.45 + pulse * 0.45})`;
+      ctx.fillRect(g.x + 2, g.y - 16, g.w - 4, 4);
+    }
+
     const plume = getGeyserPlume(g);
     if (plume) {
-      const grad = ctx.createLinearGradient(0, plume.y, 0, g.y);
-      grad.addColorStop(0, "rgba(210, 245, 255, 0.12)");
-      grad.addColorStop(0.5, "rgba(155, 225, 255, 0.55)");
-      grad.addColorStop(1, "rgba(255, 255, 255, 0.85)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(plume.x, plume.y, plume.w, plume.h);
+      // Outer steam column
+      const steamGrad = ctx.createLinearGradient(0, plume.y, 0, g.y);
+      steamGrad.addColorStop(0, "rgba(215, 248, 255, 0.12)");
+      steamGrad.addColorStop(0.6, "rgba(155, 225, 255, 0.5)");
+      steamGrad.addColorStop(1, "rgba(255, 255, 255, 0.8)");
+      ctx.fillStyle = steamGrad;
+      ctx.fillRect(plume.x - 4, plume.y, plume.w + 8, plume.h);
 
-      // Animated steam puffs along plume
-      for (let i = 0; i < 4; i++) {
-        const py = g.y - ((tick * 4 + i * 45) % g.maxH);
-        ctx.fillStyle = "rgba(235, 250, 255, 0.45)";
-        ctx.beginPath();
-        ctx.arc(g.x + g.w / 2 + Math.sin(tick * 0.2 + i) * 5, py, 9, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // Inner pressurized hot water jet
+      const waterGrad = ctx.createLinearGradient(0, plume.y + 18, 0, g.y);
+      waterGrad.addColorStop(0, "rgba(120, 235, 255, 0.25)");
+      waterGrad.addColorStop(1, "rgba(76, 201, 240, 0.9)");
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(plume.x + 5, plume.y + 18, plume.w - 10, plume.h - 18);
     }
+  }
+
+  // Draw water droplets & steam particles
+  for (const pt of geyserParticles) {
+    const alpha = Math.max(0, pt.life / 32);
+    ctx.fillStyle =
+      pt.type === "water"
+        ? `rgba(110, 228, 255, ${alpha * 0.85})`
+        : `rgba(235, 248, 255, ${alpha * 0.55})`;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
